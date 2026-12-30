@@ -1,0 +1,149 @@
+{
+  "name": "ERP AI Suggestions",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "erp-ai-fixes",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        -16
+      ],
+      "id": "4f51ab59-e8da-45f1-94e4-24584a0e22ee",
+      "name": "Webhook",
+      "webhookId": "dbb0c63d-ebe3-4669-bdaf-d4c55d23cad0"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an ERP data migration analyst. For each issue below, decide what it is and suggest a corrected value only when you are confident.\nReturn ONLY a JSON array with no markdown. Each item must be: {\"customer_id\",\"field\",\"verdict\",\"suggested_value\",\"confidence\",\"reason\"}.\nverdict must be one of: real_error, likely_typo, acceptable_difference, needs_review.\nconfidence must be one of: high, medium, low.\nUse \"\" for suggested_value when you are not sure. Never invent data the issue does not support. If the target value is a typo of the source value, suggest the source value.\nIssues: {{ JSON.stringify($json.body.issues) }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        272,
+        -16
+      ],
+      "id": "3f8ed501-2c76-41cc-98f3-9af4f7e9dc1d",
+      "name": "Basic LLM Chain",
+      "alwaysOutputData": true,
+      "executeOnce": false,
+      "retryOnFail": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        272,
+        176
+      ],
+      "id": "1cb6c830-0f3e-4db1-90ad-e65ea71fb9ab",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "pFRg52Tf1z36U8Sa",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = String($input.first().json.text || '').replace(/```json|```/g, '').trim();\nlet arr = [];\ntry { arr = JSON.parse(raw); }\ncatch (e) {\n  const m = raw.match(/\\[[\\s\\S]*\\]/);\n  if (m) { try { arr = JSON.parse(m[0]); } catch (e2) {} }\n}\nif (!Array.isArray(arr)) arr = [];\nconst V = ['real_error', 'likely_typo', 'acceptable_difference', 'needs_review'];\nconst C = ['high', 'medium', 'low'];\nconst suggestions = arr.filter(x => x && x.customer_id && x.field).map(x => ({\n  customer_id: String(x.customer_id),\n  field: String(x.field),\n  verdict: V.includes(x.verdict) ? x.verdict : 'needs_review',\n  suggested_value: String(x.suggested_value ?? '').trim(),\n  confidence: C.includes(x.confidence) ? x.confidence : 'low',\n  reason: String(x.reason || '').slice(0, 200)\n}));\nreturn [{ json: { suggestions } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        -16
+      ],
+      "id": "5f9ea2bb-6ec6-4908-a97e-e964da69ce96",
+      "name": "Parse AI"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        848,
+        -16
+      ],
+      "id": "7fb33d24-9a6f-40cb-bb6f-85d7e5194728",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Parse AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "9da60670-a519-415b-b516-4f9d8183925b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9388f06312ac0988acb041ff88fcd9537d3e77f06930fa6343adc749dd2d05b5"
+  },
+  "nodeGroups": [],
+  "id": "mjtaOzDTO97GyNEE",
+  "tags": []
+}

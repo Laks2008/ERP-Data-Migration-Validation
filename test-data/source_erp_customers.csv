@@ -1,0 +1,13 @@
+customer_id,customer_name,email,phone,city,country,credit_limit,status
+C001,Ravi Sharma,ravi.sharma@example.com,9876543210,Mumbai,India,50000,Active
+C002,Priya Nair,priya.nair@example.com,9823012345,Pune,India,75000,Active
+C003,Amit Verma,amit.verma@example.com,9810098100,Delhi,India,60000,Active
+C004,John Dsouza,john.dsouza@example.com,9900112233,Goa,India,40000,Active
+C005,Neha Gupta,neha.gupta@example.com,9988776655,Jaipur,India,55000,Inactive
+C006,Suresh Iyer,suresh.iyer@example.com,9845012345,Chennai,India,80000,Active
+C007,Anita Desai,anita.desai@example.com,9712345678,Ahmedabad,India,45000,Active
+C008,Karan Mehta,karan.mehta@example.com,9820011223,Mumbai,India,90000,Active
+C009,Pooja Singh,pooja.singh@example.com,9811122334,Lucknow,India,35000,Active
+C010,Rahul Joshi,rahul.joshi@example.com,9765432109,Nagpur,India,65000,Active
+C011,Meera Rao,meera.rao@example.com,9741234567,Bengaluru,India,70000,Active
+C012,Vikram Patil,vikram.patil@example.com,9890123456,Nashik,India,30000,Inactive

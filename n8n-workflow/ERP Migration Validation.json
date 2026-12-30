@@ -1,0 +1,328 @@
+{
+  "name": "ERP Migration Validation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "erp-validate",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "b447648f-3554-4e65-a339-9f98385fc700",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        144,
+        144
+      ],
+      "webhookId": "2d51f0f3-8f75-4122-939f-8e587fcf28d7"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $('Webhook').first().json.body || {};\nconst rows = body.target;\nif (!Array.isArray(rows)) throw new Error('No target data received from the webhook');\n\nconst mandatory = ['customer_id', 'customer_name', 'email', 'phone'];\nconst emailRe = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\nconst phoneRe = /^(\\+91[\\s-]?)?[6-9]\\d{9}$/;   // Indian mobile: 10 digits starting 6-9\nconst seen = {};\nconst out = [];\n\nrows.forEach((r, idx) => {\n  const add = (type, field, detail) => out.push({ json: {\n    sheet_row: idx + 2,\n    customer_id: String(r.customer_id || '').trim() || '(blank)',\n    error_type: type, field, detail\n  }});\n\n  mandatory.forEach(f => {\n    if (!String(r[f] ?? '').trim()) add('Missing mandatory field', f, f + ' is empty');\n  });\n\n  const id = String(r.customer_id || '').trim();\n  if (id) {\n    seen[id] = (seen[id] || 0) + 1;\n    if (seen[id] === 2) add('Duplicate customer ID', 'customer_id', 'ID appears more than once');\n  }\n\n  const email = String(r.email || '').trim();\n  if (email && !emailRe.test(email)) add('Invalid email', 'email', email);\n\n  const phone = String(r.phone || '').trim();\n  if (phone && !phoneRe.test(phone)) add('Invalid phone', 'phone', phone);\n});\n\nreturn out.length ? out : [{ json: { placeholder: true } }];"
+      },
+      "id": "dce7ab94-7ae2-4311-8ffb-1b9cca4ce862",
+      "name": "Validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        144
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $('Webhook').first().json.body || {};\nconst src = body.source, tgt = body.target;\nif (!Array.isArray(src) || !Array.isArray(tgt)) throw new Error('Source or target data missing');\n\nconst key = v => String(v.customer_id || '').trim();\nconst tMap = {}; tgt.forEach(t => { tMap[key(t)] = t; });\nconst sMap = {}; src.forEach(s => { sMap[key(s)] = s; });\nconst fields = ['customer_name','email','phone','city','country','credit_limit','status'];\nconst out = [];\nconst add = (id, type, field, detail) =>\n  out.push({ json: { sheet_row: '', customer_id: id, error_type: type, field, detail } });\n\nsrc.forEach(s => {\n  const t = tMap[key(s)];\n  if (!t) return add(key(s), 'Missing in target', '-', 'Record was not migrated');\n  fields.forEach(f => {\n    const a = String(s[f] ?? '').trim(), b = String(t[f] ?? '').trim();\n    if (a !== b) add(key(s), 'Value mismatch', f, 'Source: ' + a + ' | Target: ' + b);\n  });\n});\ntgt.forEach(t => {\n  if (!sMap[key(t)]) add(key(t), 'Extra in target', '-', 'Not present in source');\n});\nreturn out.length ? out : [{ json: { placeholder: true } }];"
+      },
+      "id": "75b1f561-a9a8-4f31-a234-b306170f92ae",
+      "name": "Reconcile",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        144
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $('Webhook').first().json.body || {};\nconst errors = [...$('Validate').all(), ...$('Reconcile').all()]\n  .map(i => i.json)\n  .filter(e => !e.placeholder);\nconst srcCount = (body.source || []).length;\nconst tgtCount = (body.target || []).length;\n\nconst byType = {};\nerrors.forEach(e => { byType[e.error_type] = (byType[e.error_type] || 0) + 1; });\n\nconst summaryRows = Object.entries(byType)\n  .map(([k, v]) => '<tr><td style=\"padding:4px 12px\">' + k + '</td><td style=\"padding:4px 12px\"><b>' + v + '</b></td></tr>')\n  .join('');\n\nconst detailRows = errors.slice(0, 100).map(e =>\n  '<tr><td>' + e.customer_id + '</td><td>' + e.error_type + '</td><td>' + e.field + '</td><td>' + e.detail + '</td></tr>'\n).join('');\n\nconst html =\n  '<h2>ERP Migration Validation Report</h2>' +\n  '<p>Source records: <b>' + srcCount + '</b> | Target records: <b>' + tgtCount + '</b> | Total issues: <b>' + errors.length + '</b></p>' +\n  '<table border=\"1\" cellspacing=\"0\">' + summaryRows + '</table>' +\n  '<h3>Details (first 100)</h3>' +\n  '<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\"><tr><th>Customer</th><th>Error</th><th>Field</th><th>Detail</th></tr>' +\n  detailRows + '</table>' +\n  '<p>Generated automatically by the n8n ERP Migration Validation workflow.</p>';\n\nreturn [{ json: { total_errors: errors.length, srcCount, tgtCount, byType, html, errors } }];"
+      },
+      "id": "48628491-4482-402b-9db9-82576473a977",
+      "name": "Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "You are a data migration analyst. An ERP customer migration was just validated.\nSource records: {{ $json.srcCount }}. Target records: {{ $json.tgtCount }}. Total issues: {{ $json.total_errors }}.\nIssue counts by type: {{ JSON.stringify($json.byType) }}\nSample of issues: {{ JSON.stringify($json.errors.slice(0, 40)) }}\n\nWrite a short plain-English analysis for the responsible team, maximum 6 lines: 1) the overall health of the migration, 2) the top 2 or 3 priorities to fix first, 3) one likely root cause and a recommended fix. No markdown, no tables."
+      },
+      "id": "df5fde03-bb0c-4183-a3e8-22842cf86f9c",
+      "name": "AI Insights",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1008,
+        144
+      ],
+      "retryOnFail": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $('Summary').first().json;\nconst first = $input.first();\nconst ai = String((first && first.json && first.json.text) || '').trim();\nconst safe = ai.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\\n/g, '<br>');\nconst aiHtml = ai\n  ? '<h3>AI analysis</h3><div style=\"background:#f3f4f6;padding:10px;border-radius:6px\">' + safe + '</div>'\n  : '';\nconst marker = '<h3>Details';\nconst html = base.html.includes(marker) ? base.html.replace(marker, aiHtml + marker) : base.html + aiHtml;\nreturn [{ json: Object.assign({}, base, { ai_summary: ai, html }) }];"
+      },
+      "id": "a5c653a4-ff1d-4aed-83a9-a67bf9c09c29",
+      "name": "Build Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1264,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "fbbd5dd8-9a2f-4fff-8689-77913189e719",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "lakshmipriya262008@gmail.com",
+        "subject": "=ERP Migration Report: {{ $json.total_errors }} issues found",
+        "message": "={{ $json.html }}",
+        "options": {}
+      },
+      "id": "a1798c6e-1267-401d-b55e-103ce4d2fc43",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1520,
+        144
+      ],
+      "webhookId": "2b3a333e-030a-4e00-a4b1-0af98e48c2ca",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "mPPiw7jdzu0CTbQA",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const errs = $('Build Email').first().json.errors || [];\nconst now = new Date().toISOString();\nreturn errs.map(e => ({ json: {\n  run_date: now, sheet_row: e.sheet_row, customer_id: e.customer_id,\n  error_type: e.error_type, field: e.field, detail: e.detail\n} }));"
+      },
+      "id": "dda78bb2-142f-43a0-b0d4-b91f570c80f6",
+      "name": "Split Errors",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1kwRVGPO702HLmojkTZaUur7WLjjtBx29EWs0SxAVS6M",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Error_Report",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "8348e300-75eb-4998-96c8-cc04db0c7942",
+      "name": "Save to Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1776,
+        288
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "xlJAQJLcYLH0V4MP",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "maxOutputTokens": 3000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1008,
+        352
+      ],
+      "id": "10efc06c-3ea1-4e4f-ba8b-15994017c906",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "pFRg52Tf1z36U8Sa",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate": {
+      "main": [
+        [
+          {
+            "node": "Reconcile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reconcile": {
+      "main": [
+        [
+          {
+            "node": "Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summary": {
+      "main": [
+        [
+          {
+            "node": "AI Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Insights": {
+      "main": [
+        [
+          {
+            "node": "Build Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Email": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split Errors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Errors": {
+      "main": [
+        [
+          {
+            "node": "Save to Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Insights",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "07085436-d6d1-4f36-93e8-6c9b3be41453",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9388f06312ac0988acb041ff88fcd9537d3e77f06930fa6343adc749dd2d05b5"
+  },
+  "nodeGroups": [],
+  "id": "0Scb6v59CwjHEv0k",
+  "tags": []
+}

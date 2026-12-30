@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ERP Migration Validator</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#14202b;--mute:#5c6b78;--line:#d9e0e6;--brand:#0f4c5c;--brand2:#e8f1f3;--bad:#b3261e;--warn:#b86e00;--ok:#1b7f4b;--bad-bg:#fbe9e7;--warn-bg:#fff3de;--ok-bg:#e3f4ea}
+@media (prefers-color-scheme:dark){:root{--bg:#10171d;--panel:#18222b;--ink:#e6edf2;--mute:#97a6b3;--line:#2a3743;--brand:#6cc3d5;--brand2:#1d2e37;--bad:#ff8a80;--warn:#ffc266;--ok:#6fd49b;--bad-bg:#3a1f1d;--warn-bg:#3a2d17;--ok-bg:#183326}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);line-height:1.5;display:flex;min-height:100vh}
+nav{width:232px;flex:none;color:#fff;padding:20px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:2px}
+
+nav h1{font-size:17px;margin:0 8px 2px;font-weight:700}
+nav .sub{font-size:12px;margin:0 8px 16px;opacity:.75}
+nav a{color:#fff;text-decoration:none;padding:9px 12px;border-radius:8px;font-size:14.5px;font-weight:500;opacity:.85}
+nav a:hover{background:rgba(255,255,255,.1);opacity:1}
+nav a.on{background:#fff;color:var(--hdr);opacity:1;font-weight:600}
+@media (prefers-color-scheme:dark){nav a.on{background:var(--brand2);color:var(--brand)}}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #f2b84b;outline-offset:2px}
+nav .st{margin:auto 8px 0;font-size:12px;opacity:.8}
+main{flex:1;min-width:0;padding:28px 32px 60px;max-width:1180px}
+.page{display:none}.page.on{display:block}
+h2{font-size:24px;margin:0 0 4px}
+.lead{color:var(--mute);margin:0 0 20px;max-width:70ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:16px}
+.card h3{margin:0 0 12px;font-size:15px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:16px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.tile b{display:block;font-size:26px;line-height:1.15}.tile span{font-size:13px;color:var(--mute)}
+.two{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.drop{display:block;border:2px dashed var(--line);border-radius:10px;padding:18px;cursor:pointer;background:var(--panel)}
+.drop:hover{border-color:var(--brand)}
+.drop strong{display:block}.drop small{color:var(--mute)}
+.drop input{margin-top:10px;max-width:100%}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px}
+button.pri{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600;padding:10px 20px}
+@media (prefers-color-scheme:dark){button.pri{color:#0b1217}}
+button:disabled{opacity:.5;cursor:default}
+#status{margin-top:14px;padding:10px 14px;border-radius:8px;display:none;font-size:14px}
+#status.err{display:block;background:var(--bad-bg);color:var(--bad)}
+#status.info{display:block;background:var(--brand2);color:var(--brand)}
+.badge{display:inline-block;border-radius:999px;padding:3px 12px;font-weight:700;font-size:13px}
+.PASS{background:var(--ok-bg);color:var(--ok)}.WARN{background:var(--warn-bg);color:var(--warn)}.FAIL{background:var(--bad-bg);color:var(--bad)}
+.verdict{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+.pct{font-size:44px;font-weight:700;line-height:1}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.row{display:grid;grid-template-columns:150px 1fr 54px;gap:10px;align-items:center;margin:7px 0;font-size:14px;cursor:pointer}
+.row .t{height:14px;background:var(--brand2);border-radius:4px;overflow:hidden}.row .t i{display:block;height:100%;background:var(--brand)}
+.row em{font-style:normal;text-align:right;font-weight:600}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--mute);margin-top:8px;flex-wrap:wrap}
+.legend s{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;text-decoration:none}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600;background:var(--bg);position:sticky;top:0}
+.scroll{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:8px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+input[type=search],select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+.chk{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.ai{white-space:pre-wrap;font-size:14.5px}
+.empty{color:var(--mute);padding:18px;text-align:center}
+.pg{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:14px}
+ol.how li{margin-bottom:8px}
+@media (max-width:760px){body{flex-direction:column}nav{width:100%;height:auto;position:static;flex-direction:row;flex-wrap:wrap;padding:10px}nav h1,nav .sub,nav .st{display:none}main{padding:18px 14px 50px}.row{grid-template-columns:100px 1fr 44px}}
+
+:root{--hdr:#0f4c5c;--hdr2:#2a8c9c}
+@media (prefers-color-scheme:dark){:root{--hdr:#12333d;--hdr2:#1d5666}}
+main{max-width:1320px}
+.page>h2{background:linear-gradient(110deg,var(--hdr),var(--hdr2));color:#fff;margin:0;padding:22px 26px 6px;border-radius:14px 14px 0 0;font-size:26px}
+.page>h2+.lead{background:linear-gradient(110deg,var(--hdr),var(--hdr2));background-size:100% 400%;color:rgba(255,255,255,.85);margin:0 0 18px;padding:0 26px 22px;border-radius:0 0 14px 14px;max-width:none}
+.tile{border-top:4px solid var(--c,var(--brand))}
+.tile b{color:var(--c,var(--ink))}
+.donut{position:relative;flex:none}.donut .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:22px;line-height:1.1}
+.donut .mid small{font-size:11px;font-weight:500;color:var(--mute)}
+.dw{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.lg div{display:flex;align-items:center;gap:8px;font-size:14px;margin:5px 0}.lg s{width:11px;height:11px;border-radius:3px;display:inline-block}
+.lg b{margin-left:auto;padding-left:16px}
+.insight{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14.5px}.insight:last-child{border:0}
+.insight i{flex:none;width:8px;height:8px;border-radius:50%;margin-top:8px;background:var(--c,var(--brand))}
+.steps{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:18px 0}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;position:relative;border-top:4px solid var(--c)}
+.step b{display:block;margin-bottom:4px}.step span{font-size:13px;color:var(--mute)}
+.step:not(:last-child):after{content:"";position:absolute;right:-13px;top:50%;border:6px solid transparent;border-left-color:var(--mute);opacity:.5}
+.cta{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px}
+.hm td,.hm th{text-align:center;padding:9px 8px;font-size:13px}.hm td:first-child,.hm th:first-child{text-align:left}
+.hm td.c{background:color-mix(in srgb,var(--brand) calc(var(--a)*70%),transparent);font-weight:600}
+@media (max-width:760px){.step:after{display:none}}
+body{background-image:radial-gradient(color-mix(in srgb,var(--ink) 11%,transparent) 1px,transparent 1px);background-size:20px 20px}
+nav{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 2px,transparent 2px 16px),linear-gradient(180deg,var(--hdr),var(--hdr2))}
+.page>h2,.page>h2+.lead{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.08) 0 2px,transparent 2px 16px),linear-gradient(110deg,var(--hdr),var(--hdr2))}
+.card,.tile,.step{box-shadow:0 1px 0 var(--line),0 10px 22px -16px color-mix(in srgb,var(--brand) 60%,transparent)}
+.sw{display:flex;gap:8px;margin:0 8px 12px}.sw button{width:22px;height:22px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.55)}.sw button.on{border-color:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+html[data-theme=sunset]{--brand:#b4492d;--brand2:#fbece6;--hdr:#7a2e3a;--hdr2:#d9683f;--bg:#f6efec}
+html[data-theme=forest]{--brand:#2f6b3f;--brand2:#e7f1e8;--hdr:#1f4a33;--hdr2:#5a9a55;--bg:#eef2ec}
+html[data-theme=violet]{--brand:#5b3fa0;--brand2:#eee9f9;--hdr:#3a2a78;--hdr2:#7d5fd0;--bg:#f1eff7}
+@media (prefers-color-scheme:dark){
+html[data-theme=sunset]{--brand:#ff9a7a;--brand2:#3a2420;--hdr:#4a1f27;--hdr2:#8a3e26;--bg:#1a1213}
+html[data-theme=forest]{--brand:#7fd08f;--brand2:#1c2d21;--hdr:#17352a;--hdr2:#2d5a2f;--bg:#111812}
+html[data-theme=violet]{--brand:#b9a4ff;--brand2:#261f3d;--hdr:#2a1f55;--hdr2:#4a3a8f;--bg:#131021}
+}
+.sv{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
+tr.clk{cursor:pointer}tr.clk:hover td{background:var(--brand2)}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);max-width:660px;width:92%;max-height:86vh}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+
+.rc{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:12px 14px;font-size:14px}
+.rc b{display:block;margin:6px 0 2px}.rc small{color:var(--mute)}
+#rpt{display:none;padding:24px;color:#000;background:#fff}#rpt table{font-size:12px}#rpt th{position:static}
+body.printing nav,body.printing main{display:none!important}body.printing{display:block;background:#fff}body.printing #rpt{display:block}
+@media print{nav,.tools,.pg,#printbtn{display:none}.page{display:block!important}body{display:block}.scroll{max-height:none}}
+</style>
+</head>
+<body>
+<nav aria-label="Main menu">
+  <h1>ERP Migration Validator</h1><div class="sub">Source vs target check</div>
+  <a href="#upload" data-p="upload">Upload &amp; run</a>
+  <a href="#overview" data-p="overview">Overview</a>
+  <a href="#charts" data-p="charts">Charts</a>
+  <a href="#issues" data-p="issues">All issues</a>
+  <a href="#ai" data-p="ai">AI insights</a>
+  <a href="#fix" data-p="fix">Corrections</a>
+  <a href="#reports" data-p="reports">Reports</a>
+  <a href="#history" data-p="history">Run history</a>
+  <a href="#help" data-p="help">Help</a>
+  <div class="sw" role="group" aria-label="Colour theme"><button data-t="ocean" style="background:#2a8c9c" title="Ocean" aria-label="Ocean theme"></button><button data-t="sunset" style="background:#d9683f" title="Sunset" aria-label="Sunset theme"></button><button data-t="forest" style="background:#5a9a55" title="Forest" aria-label="Forest theme"></button><button data-t="violet" style="background:#7d5fd0" title="Violet" aria-label="Violet theme"></button></div>
+  <div class="st" id="navst">No run yet</div>
+</nav>
+<main>
+
+<section class="page" id="p-upload">
+  <h2>Upload and run</h2>
+  <p class="lead">Choose the source file (legacy ERP) and the target file (migrated ERP), then run the check. Results open on the Overview page.</p>
+  <div class="two">
+    <label class="drop"><strong>Source file</strong><small id="sinfo">CSV from the legacy ERP</small><input type="file" id="sf" accept=".csv"></label>
+    <label class="drop"><strong>Target file</strong><small id="tinfo">CSV from the migrated ERP</small><input type="file" id="tf" accept=".csv"></label>
+  </div>
+  <p><button class="pri" id="run">Run validation</button></p>
+  <div id="status" role="status"></div>
+  <div class="cta"><button id="demo">Preview with demo data</button><small style="color:var(--mute)">Shows every page filled in without running n8n. Demo runs are not saved to history.</small></div>
+  <div class="steps">
+    <div class="step" style="--c:#0f7b8c"><b>1. Upload</b><span>Both CSV files are read in your browser.</span></div>
+    <div class="step" style="--c:#e0912f"><b>2. Validate</b><span>Empty fields, duplicate IDs, bad emails and phones.</span></div>
+    <div class="step" style="--c:#c8453b"><b>3. Reconcile</b><span>Missing, extra and changed records.</span></div>
+    <div class="step" style="--c:#6a5acd"><b>4. AI review</b><span>Verdict, priorities and likely cause.</span></div>
+    <div class="step" style="--c:#2e9e6b"><b>5. Report</b><span>Dashboard, Gmail and Google Sheet.</span></div>
+  </div>
+  <div class="two">
+    <div class="card"><h3>What gets checked</h3>
+      <div class="chk"><span>Mandatory fields</span><span>ID, name, email, phone</span></div>
+      <div class="chk"><span>Duplicate customer IDs</span><span>Target file</span></div>
+      <div class="chk"><span>Email format</span><span>name@domain.tld</span></div>
+      <div class="chk"><span>Phone format</span><span>10-digit Indian mobile</span></div>
+      <div class="chk"><span>Records not migrated</span><span>In source, not in target</span></div>
+      <div class="chk"><span>Extra records</span><span>In target, not in source</span></div>
+      <div class="chk"><span>Changed values</span><span>Every field, side by side</span></div></div>
+    <div class="card"><h3>File format</h3>
+      <p style="margin-top:0">Each file needs a header row. Expected columns:</p>
+      <p><code>customer_id, customer_name, email, phone, city, country, credit_limit, status</code></p>
+      <p style="color:var(--mute);font-size:14px">The first column is the key used to match source and target records. Quoted values with commas are supported.</p></div>
+  </div>
+</section>
+
+<section class="page" id="p-overview">
+  <h2>Overview</h2>
+  <p class="lead" id="ovlead">Run a validation to see results.</p>
+  <div id="ov"></div>
+</section>
+
+<section class="page" id="p-charts">
+  <h2>Charts</h2>
+  <p class="lead">Click a bar to open those issues in the table.</p>
+  <div id="ch"></div>
+</section>
+
+<section class="page" id="p-issues">
+  <h2>All issues</h2>
+  <div class="tools">
+    <input type="search" id="q" placeholder="Search customer or detail" aria-label="Search issues">
+    <select id="ft" aria-label="Filter by error type"></select>
+    <select id="ff" aria-label="Filter by field"></select>
+    <select id="fs" aria-label="Filter by severity"><option value="">All severities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select><button id="cf">Clear filters</button>
+    <button id="dl">Download CSV</button>
+    <button id="printbtn" onclick="print()">Print report</button>
+  </div>
+  <div class="scroll"><table><thead><tr><th>Customer</th><th>Severity</th><th>Error type</th><th>Field</th><th>Detail</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div class="pg"><button id="pv">Previous</button><span id="pi"></span><button id="nx">Next</button></div>
+</section>
+
+<section class="page" id="p-ai">
+  <h2>AI insights</h2>
+  <p class="lead">The checks are fixed rules. The AI explains the results and suggests priorities and fixes.</p>
+  <div id="aib"><div class="card empty">Run a validation to see the AI analysis.</div></div>
+</section>
+
+<section class="page" id="p-history">
+  <h2>Run history</h2>
+  <p class="lead">Saved in this browser. Fix some rows, run again, and watch the issue count fall.</p>
+  <div id="hs"></div>
+</section>
+
+<section class="page" id="p-fix">
+  <h2>Smart corrections</h2>
+  <p class="lead">Fixes proposed from your source file. Untick any you disagree with, then download a corrected target file.</p>
+  <div id="fxb"></div>
+  <div class="card"><h3>AI suggestions (optional)</h3>
+    <p style="margin-top:0">The AI reviews a sample of up to 40 flagged values. It says whether each looks like a typo, a real error or an acceptable difference, and suggests a value when it is confident. Suggestions appear in the table above, and only high-confidence ones are ticked.</p>
+    <button class="pri" id="aisug">Get AI suggestions</button>
+    <p id="aist" style="color:var(--mute);font-size:14px"></p><div id="aisb"></div></div>
+</section>
+<section class="page" id="p-reports">
+  <h2>Reports</h2>
+  <p class="lead">Download the results for sign-off or sharing.</p>
+  <div class="two">
+    <div class="card"><h3>PDF report</h3><p>A printable summary with verdict, score, severity, issue types and the top issues. Choose "Save as PDF" in the print window.</p><button class="pri" id="bpdf">Download PDF report</button></div>
+    <div class="card"><h3>Excel report</h3><p>One workbook with Summary, Issues, Corrections and History sheets. Needs an internet connection the first time.</p><button class="pri" id="bxl">Download Excel report</button></div>
+    <div class="card"><h3>Corrected target file</h3><p>The target CSV with the accepted fixes applied. Review the fixes first.</p><button id="bfx">Download corrected CSV</button></div>
+  </div>
+</section>
+
+<section class="page" id="p-help">
+  <h2>Help</h2>
+  <div class="card"><h3>How the workflow runs</h3>
+    <ol class="how">
+      <li>This page reads both CSV files and sends them to n8n through a webhook.</li>
+      <li><b>Validate</b> checks the target: empty mandatory fields, duplicate IDs, invalid emails and phone numbers.</li>
+      <li><b>Reconcile</b> compares source with target: records not migrated, extra records and changed values.</li>
+      <li><b>Merge</b> and <b>Summary</b> combine the findings and count them by type.</li>
+      <li><b>AI Insights</b> writes the verdict, priorities and likely cause.</li>
+      <li>The result returns here, is emailed through Gmail and is saved to Google Sheets.</li>
+    </ol></div>
+  <div class="card"><h3>If the page shows an error</h3>
+    <p>Check that the workflow is active (or listening for a test event), and that <code>WEBHOOK_URL</code> at the top of this file's script matches the Webhook node's URL.</p></div>
+</section>
+
+</main>
+<div id="rpt"></div>
+<dialog id="dlg"><div id="dlgb"></div><p><button onclick="document.getElementById('dlg').close()">Close</button></p></dialog>
+
+<script>
+function setTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem('erp_theme',t)}catch(e){}
+  document.querySelectorAll('.sw button').forEach(b=>b.classList.toggle('on',b.dataset.t===t))}
+const WEBHOOK_URL='http://localhost:5678/webhook-test/erp-validate';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let D=null,view=[],page=0,files={s:null,t:null};
+const PS=['upload','overview','charts','issues','ai','fix','reports','history','help'];
+
+function go(){let p=location.hash.slice(1);if(!PS.includes(p))p='upload';
+  PS.forEach(x=>$('p-'+x).classList.toggle('on',x===p));
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===p));scrollTo(0,0);}
+addEventListener('hashchange',go);
+
+function parseCSV(t){const rows=[];let r=[],f='',q=false;t=t.replace(/^\uFEFF/,'');
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c=='"')q=true;else if(c==','){r.push(f);f=''}
+    else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;r.push(f);f='';if(r.some(x=>x!==''))rows.push(r);r=[]}
+    else f+=c}
+  if(f!==''||r.length){r.push(f);if(r.some(x=>x!==''))rows.push(r)}
+  const h=(rows.shift()||[]).map(x=>x.trim());
+  return rows.map(a=>{const o={};h.forEach((k,i)=>o[k]=(a[i]??'').trim());return o});}
+
+function pick(inp,info,key){inp.onchange=()=>{const f=inp.files[0];files[key]=f||null;
+  info.textContent=f?f.name+' ('+(f.size/1024).toFixed(1)+' KB)':'';}}
+pick($('sf'),$('sinfo'),'s');pick($('tf'),$('tinfo'),'t');
+
+function status(msg,cls){const s=$('status');s.className=cls||'';s.textContent=msg;if(!cls)s.style.display='none'}
+
+$('run').onclick=async()=>{
+  if(WEBHOOK_URL.includes('PASTE_YOUR')){return status('Set WEBHOOK_URL near the top of the script in index.html.','err')}
+  if(!files.s||!files.t){return status('Choose both the source and the target file.','err')}
+  $('run').disabled=true;status('Reading files and running the check. The AI step can take a few seconds.','info');
+  try{
+    const source=parseCSV(await files.s.text()),target=parseCSV(await files.t.text());SRC=source;TGT=target;
+    const res=await fetch(WEBHOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source,target})});
+    const txt=await res.text();
+    if(!res.ok)throw new Error('n8n returned status '+res.status+'. Open Executions in n8n to see which node failed.');
+    if(!txt.trim())throw new Error('n8n returned an empty reply. Open Executions in n8n and check the last node that ran.');
+    let j=JSON.parse(txt);if(Array.isArray(j))j=j[0];
+    load(j);status('');location.hash='#overview';
+  }catch(e){status(e.message,'err')}
+  $('run').disabled=false;};
+
+function load(j,demo){
+  const errors=Array.isArray(j.errors)?j.errors:[];
+  const byType=j.byType||{};if(!Object.keys(byType).length)errors.forEach(e=>byType[e.error_type]=(byType[e.error_type]||0)+1);
+  const byField={},byCust={},stage={Validation:0,Reconciliation:0};
+  const valT=['Missing mandatory field','Duplicate customer ID','Invalid email','Invalid phone','Unexpected value','Unknown column','Missing column'];
+  errors.forEach(e=>{byField[e.field]=(byField[e.field]||0)+1;byCust[e.customer_id]=(byCust[e.customer_id]||0)+1;
+    stage[valT.includes(e.error_type)?'Validation':'Reconciliation']++});
+  const src=+j.srcCount||0,tgt=+j.tgtCount||0,total=+j.total_errors||errors.length;
+  const aff=Object.keys(byCust).length;
+  const missing=byType['Missing in target']||0,extra=byType['Extra in target']||0;
+  const cleanPct=src?Math.max(0,Math.round((1-Math.min(aff-extra<0?0:aff-extra,src)/src)*1000)/10):100;
+  const verdict=total===0?'PASS':cleanPct>=98?'WARN':'FAIL';
+  D={errors,byType,byField,byCust,stage,src,tgt,total,aff,missing,extra,cleanPct,verdict,j};
+  const hist=JSON.parse(localStorage.getItem('erp_hist')||'[]');const prev=hist[hist.length-1];D.prev=prev;
+  if(!demo){hist.push({t:new Date().toISOString(),src,tgt,total,cleanPct,verdict});
+  try{localStorage.setItem('erp_hist',JSON.stringify(hist.slice(-30)))}catch(e){}}
+  $('navst').textContent='Last run: '+new Date().toLocaleTimeString()+' ('+total+' issues)';
+  render();}
+
+const VL={PASS:'PASS',WARN:'PASS WITH WARNINGS',FAIL:'FAIL'};
+function render(){ovr();chr();iss();aip();hst();}
+
+const PAL=['#0f7b8c','#e0912f','#c8453b','#6a5acd','#2e9e6b','#d1568f','#7a8b99'];
+function donut(parts,mid,sub){const tot=parts.reduce((a,p)=>a+p[1],0)||1,r=54,C=2*Math.PI*r;let off=0;
+  return `<div class="donut"><svg viewBox="0 0 140 140" width="168" height="168" role="img" aria-label="${esc(sub)}"><circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--line)" stroke-width="18"/>${parts.map(p=>{const l=p[1]/tot*C,e=`<circle cx="70" cy="70" r="${r}" fill="none" stroke="${p[2]}" stroke-width="18" stroke-dasharray="${l} ${C-l}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"/>`;off+=l;return e}).join('')}</svg><div class="mid">${mid}<small>${esc(sub)}</small></div></div>`}
+function legend(parts){return `<div class="lg">${parts.map(p=>`<div><s style="background:${p[2]}"></s>${esc(p[0])}<b>${p[1]}</b></div>`).join('')}</div>`}
+const NOD='<div class="card empty">Nothing to show yet. <a href="#upload">Upload two files</a> or use the demo preview on that page.</div>';
+function ovr(){
+  if(!D){$('ov').innerHTML=NOD;return}
+  const d=D,mis=d.missing,okN=Math.max(0,d.src-d.aff+d.extra-mis),iss=Math.max(0,d.src-okN-mis);
+  const delta=d.prev?(d.total<d.prev.total?(d.prev.total-d.total)+' fewer issues than the last run':d.total>d.prev.total?(d.total-d.prev.total)+' more issues than the last run':'Same issue count as the last run'):'First run in this browser';
+  $('ovlead').textContent=delta+'.';
+  const ty=Object.entries(d.byType).sort((a,b)=>b[1]-a[1]).map((e,i)=>[e[0],e[1],PAL[i%PAL.length]]);
+  const oc=[['Clean',okN,'#2e9e6b'],['Migrated with issues',iss,'#e0912f'],['Not migrated',mis,'#c8453b']];
+  const ins=[];
+  if(ty[0])ins.push(['var(--bad)',`<b>${esc(ty[0][0])}</b> is the biggest problem with ${ty[0][1]} of ${d.total} issues.`]);
+  if(mis)ins.push(['var(--bad)',`<b>${mis}</b> source record${mis>1?'s were':' was'} not migrated.`]);
+  if(d.extra)ins.push(['var(--warn)',`<b>${d.extra}</b> record${d.extra>1?'s exist':' exists'} in the target but not in the source.`]);
+  const tf=Object.entries(d.byField).sort((a,b)=>b[1]-a[1])[0];if(tf&&tf[0]!=='-')ins.push(['var(--warn)',`The <b>${esc(tf[0])}</b> field has the most issues (${tf[1]}).`]);
+  ins.push([d.tgt===d.src?'var(--ok)':'var(--warn)',`Target has ${d.tgt} records against ${d.src} in the source (${d.tgt-d.src>=0?'+':''}${d.tgt-d.src}).`]);
+  const cust=Object.entries(d.byCust).sort((a,b)=>b[1]-a[1]).slice(0,8),cm=Math.max(1,...cust.map(c=>c[1]));
+  $('ov').innerHTML=`
+  <div class="grid"><div class="tile" style="--c:#0f7b8c"><b>${d.src}</b><span>Source records</span></div><div class="tile" style="--c:#6a5acd"><b>${d.tgt}</b><span>Target records</span></div>
+   <div class="tile" style="--c:var(--bad)"><b>${d.total}</b><span>Total issues</span></div><div class="tile" style="--c:var(--warn)"><b>${d.aff}</b><span>Customers affected</span></div>
+   <div class="tile" style="--c:var(--ok)"><b>${d.cleanPct}%</b><span>Records without issues</span></div></div>
+  <div class="two">
+   <div class="card"><h3>Verdict: <span class="badge ${d.verdict}">${VL[d.verdict]}</span></h3><div class="dw">${donut(oc,d.cleanPct+'%','clean')}${legend(oc)}</div></div>
+   <div class="card"><h3>Issues by type</h3><div class="dw">${donut(ty,d.total,'issues')}${legend(ty)}</div></div>
+  </div>
+  <div class="two">
+   <div class="card"><h3>What stands out</h3>${ins.map(i=>`<div class="insight" style="--c:${i[0]}"><i></i><span>${i[1]}</span></div>`).join('')}</div>
+   <div class="card"><h3>Customers to fix first</h3>${cust.map(([c,n])=>`<div class="row cl" data-c="${esc(c)}" style="grid-template-columns:70px 1fr 40px" tabindex="0"><span>${esc(c)}</span><div class="t"><i style="width:${n/cm*100}%"></i></div><em>${n}</em></div>`).join('')||'<div class="empty">No issues found.</div>'}</div>
+  </div>`;
+  document.querySelectorAll('.cl').forEach(a=>a.onclick=()=>{$('q').value=a.dataset.c;$('ft').value='';$('ff').value='';page=0;iss();location.hash='#issues'});
+}
+
+function bars(obj,kind){const m=Math.max(1,...Object.values(obj));
+  return Object.entries(obj).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="row" data-k="${kind}" data-v="${esc(k)}" tabindex="0"><span>${esc(k)}</span><div class="t"><i style="width:${v/m*100}%"></i></div><em>${v}</em></div>`).join('')||'<div class="empty">None</div>'}
+function chr(){
+  if(!D){$('ch').innerHTML=NOD;return}
+  const checks=['Missing mandatory field','Duplicate customer ID','Invalid email','Invalid phone','Missing in target','Extra in target','Value mismatch','Unexpected value','Unknown column','Missing column'];
+  const types=Object.keys(D.byType),fields=Object.keys(D.byField),M={};
+  D.errors.forEach(e=>{const k=e.error_type+'|'+e.field;M[k]=(M[k]||0)+1});const mx=Math.max(1,...Object.values(M));
+  const heat=`<div class="scroll"><table class="hm"><thead><tr><th>Error type</th>${fields.map(f=>`<th>${esc(f)}</th>`).join('')}</tr></thead><tbody>${types.map(t=>`<tr><td>${esc(t)}</td>${fields.map(f=>{const n=M[t+'|'+f]||0;return n?`<td class="c" style="--a:${n/mx}">${n}</td>`:'<td></td>'}).join('')}</tr>`).join('')}</tbody></table></div>`;
+  $('ch').innerHTML=`<div class="two"><div class="card"><h3>Issues by type</h3>${bars(D.byType,'ft')}</div><div class="card"><h3>Issues by field</h3>${bars(D.byField,'ff')}</div></div>
+   <div class="card"><h3>Where each error type lands (type by field)</h3>${heat}</div>
+   <div class="two"><div class="card"><h3>Validation and reconciliation</h3><div class="dw">${donut([['Validation',D.stage.Validation,'#0f7b8c'],['Reconciliation',D.stage.Reconciliation,'#e0912f']],D.total,'issues')}${legend([['Validation',D.stage.Validation,'#0f7b8c'],['Reconciliation',D.stage.Reconciliation,'#e0912f']])}</div></div>
+   <div class="card"><h3>Rule checks</h3>${checks.map(c=>{const n=D.byType[c]||0;return `<div class="chk"><span>${c}</span><span class="badge ${n?'FAIL':'PASS'}">${n?n+' found':'Passed'}</span></div>`}).join('')}</div></div>`;
+  document.querySelectorAll('.row[data-k]').forEach(r=>{const f=()=>{const k=r.dataset.k;$('q').value='';$('ft').value='';$('ff').value='';$(k).value=r.dataset.v;page=0;iss();location.hash='#issues'};
+    r.onclick=f;r.onkeydown=e=>{if(e.key==='Enter')f()}});
+}
+
+function iss(){
+  if(!D){$('tb').innerHTML='<tr><td colspan="4" class="empty">Run a validation to see issues.</td></tr>';$('pi').textContent='';return}
+  const fill=(el,arr,all)=>{const cur=el.value;el.innerHTML=`<option value="">${all}</option>`+arr.map(x=>`<option>${esc(x)}</option>`).join('');el.value=cur};
+  fill($('ft'),Object.keys(D.byType),'All error types');fill($('ff'),Object.keys(D.byField),'All fields');
+  const q=$('q').value.toLowerCase(),t=$('ft').value,f=$('ff').value;
+  view=D.errors.filter(e=>(!t||e.error_type===t)&&(!f||e.field===f)&&(!q||(e.customer_id+' '+e.detail).toLowerCase().includes(q)));
+  const pages=Math.max(1,Math.ceil(view.length/25));if(page>=pages)page=pages-1;
+  $('tb').innerHTML=view.slice(page*25,page*25+25).map(e=>`<tr><td>${esc(e.customer_id)}</td><td>${esc(e.error_type)}</td><td>${esc(e.field)}</td><td>${esc(e.detail)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">No issues match these filters.</td></tr>';
+  $('pi').textContent=`Page ${page+1} of ${pages} (${view.length} issues)`;
+  $('pv').disabled=page===0;$('nx').disabled=page>=pages-1;}
+['q','ft','ff'].forEach(i=>$(i).oninput=()=>{page=0;iss()});
+$('pv').onclick=()=>{page--;iss()};$('nx').onclick=()=>{page++;iss()};
+$('dl').onclick=()=>{if(!D)return;const rows=[['customer_id','error_type','field','detail']].concat(view.map(e=>[e.customer_id,e.error_type,e.field,e.detail]));
+  const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='error_report.csv';a.click();};
+
+function aiText(j){
+  for(const k of ['ai_summary','ai_text','ai_insights','insights','ai','output','text','analysis']){let v=j[k];if(v==null||v==='')continue;
+    if(typeof v==='string'){try{v=JSON.parse(v)}catch(e){}}
+    if(typeof v==='object'&&v){if(v.output)v=v.output;else if(v.text)v=v.text}
+    return typeof v==='string'?v:JSON.stringify(v,null,2);}
+  return '';}
+function aip(){
+  if(!D){$('aib').innerHTML=NOD;return}
+  const t=aiText(D.j),rv=D.j.ai_review||D.j.aiReview||[];
+  let h=t?`<div class="card"><h3>AI analysis</h3><div class="ai">${esc(t)}</div></div>`:'<div class="card empty">No AI text came back for this run. The checks and report are unaffected. Check the AI node in n8n (a busy model or a missing key is the usual cause).</div>';
+  if(Array.isArray(rv)&&rv.length)h+=`<div class="card"><h3>AI-reviewed issues</h3><div class="scroll"><table><thead><tr><th>Customer</th><th>Field</th><th>Verdict</th><th>Suggested fix</th></tr></thead><tbody>${rv.map(r=>`<tr><td>${esc(r.customer_id)}</td><td>${esc(r.field)}</td><td>${esc(r.verdict||r.ai_verdict)}</td><td>${esc(r.suggested_fix||r.ai_suggested_fix)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  $('aib').innerHTML=h;}
+
+function hst(){
+  const h=JSON.parse(localStorage.getItem('erp_hist')||'[]');
+  if(!h.length){$('hs').innerHTML='<div class="card empty">No runs saved yet.</div>';return}
+  const m=Math.max(1,...h.map(x=>x.total)),w=560,ht=120,n=h.length;
+  const pts=h.map((x,i)=>[n>1?20+i*(w-40)/(n-1):w/2,ht-14-(x.total/m)*(ht-34)]);
+  $('hs').innerHTML=`<div class="card"><h3>Issues per run</h3><svg viewBox="0 0 ${w} ${ht}" width="100%" role="img" aria-label="Trend of issues per run"><polyline fill="none" stroke="var(--brand)" stroke-width="2.5" points="${pts.map(p=>p.join(',')).join(' ')}"/>${pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--brand)"><title>${h[i].total} issues</title></circle>`).join('')}</svg></div>
+  <div class="card"><div class="scroll"><table><thead><tr><th>When</th><th>Source</th><th>Target</th><th>Issues</th><th>Clean</th><th>Verdict</th></tr></thead><tbody>${h.slice().reverse().map(x=>`<tr><td>${new Date(x.t).toLocaleString()}</td><td>${x.src}</td><td>${x.tgt}</td><td>${x.total}</td><td>${x.cleanPct}%</td><td><span class="badge ${x.verdict}">${VL[x.verdict]}</span></td></tr>`).join('')}</tbody></table></div><p><button id="clr">Clear history</button></p></div>`;
+  $('clr').onclick=()=>{localStorage.removeItem('erp_hist');hst()};}
+
+$('demo').onclick=()=>{const E=(c,t,f,d)=>({customer_id:c,error_type:t,field:f,detail:d}),M='Missing mandatory field',V='Value mismatch';
+  load({srcCount:12,tgtCount:13,total_errors:15,errors:[E('C003',M,'email','email is empty'),E('C004','Invalid email','email','john.dsouza@@example.com'),E('C005','Invalid phone','phone','12345'),E('C006','Duplicate customer ID','customer_id','ID appears more than once'),E('C007',M,'customer_name','customer_name is empty'),E('C011','Invalid phone','phone','98765abc10'),E('C003',V,'email','Source has a value, target is blank'),E('C004',V,'email','Source and target differ'),E('C005',V,'phone','Source and target differ'),E('C007',V,'customer_name','Source has a value, target is blank'),E('C008',V,'city','Source: Mumbai | Target: Mumbay'),E('C009','Missing in target','-','Record was not migrated'),E('C010',V,'credit_limit','Source: 15000 | Target: 65000'),E('C011',V,'phone','Source and target differ'),E('C013','Extra in target','-','Not present in source')],
+  ai_summary:'Demo text. Verdict: FAIL.\n\nTop priorities:\n1. Restore the missing contact details for C003 and C007 from the source.\n2. Re-migrate C009, which never reached the target.\n3. Correct the credit limit for C010 before any billing run.\n\nLikely cause: field mapping dropped values for some records, and free-text fields were not cleaned during load.'},true);location.hash='#overview'};
+
+/* ===== Upgrade layer: severity, score, corrections, AI suggestions, reports ===== */
+let SRC=null,TGT=null;
+const SEVO=['Critical','High','Medium','Low'],SEVW={Critical:10,High:5,Medium:2,Low:1};
+const SEVC={Critical:'var(--bad)',High:'#d9541e',Medium:'var(--warn)',Low:'var(--mute)'};
+const CAUSE={'Missing mandatory field':'Values were not carried across during load. Check the field mapping.','Duplicate customer ID':'Records were loaded twice. Check the load job for retries.','Missing in target':'Records were skipped. Check filters and failed batches.','Invalid email':'Free-text emails were mistyped or not cleaned before loading.','Invalid phone':'Phone numbers were truncated or contain stray characters.','Extra in target':'Records were added outside the migration. Confirm they are intended.','Value mismatch':'A transformation changed values. Compare the mapping for this field.','Unexpected value':'The value fits no pattern seen in the source. Confirm whether it is legitimate or a data entry or mapping error.','Unknown column':'A column outside the approved schema was loaded. Check the mapping or the file headers.','Missing column':'A required column is absent from the file. Check the export or the header names.'};
+function sev(e){const t=e.error_type;
+  if(['Unknown column','Missing column','Unexpected value'].includes(t))return 'Medium';
+  if(['Missing mandatory field','Duplicate customer ID','Missing in target'].includes(t))return 'Critical';
+  if(t==='Invalid email'||t==='Invalid phone')return 'High';
+  if(t==='Extra in target')return 'Medium';
+  if(['email','phone','customer_name','credit_limit'].includes(e.field))return 'High';
+  if(['status','country'].includes(e.field))return 'Medium';return 'Low';}
+const sevB=s=>`<span class="sv" style="--c:${SEVC[s]}">${s}</span>`;
+
+const _load=load;load=function(j,demo){window._demo=!!demo;if(demo){SRC=null;TGT=null}_load(j,demo)};
+
+render=function(){const d=D;
+  d.errors.forEach(e=>e.severity=sev(e));
+  d.errors.sort((a,b)=>SEVO.indexOf(a.severity)-SEVO.indexOf(b.severity));
+  d.sevCount={};SEVO.forEach(s=>d.sevCount[s]=0);d.errors.forEach(e=>d.sevCount[e.severity]++);
+  const pen=SEVO.reduce((a,s)=>a+d.sevCount[s]*SEVW[s],0);
+  d.score=d.src?Math.max(0,Math.round(100-100*pen/(d.src*5))):100;
+  d.grade=d.score>=90?'A':d.score>=80?'B':d.score>=70?'C':d.score>=60?'D':'F';
+  if(!window._demo){try{const h=JSON.parse(localStorage.getItem('erp_hist')||'[]');
+    if(h.length){Object.assign(h[h.length-1],{score:d.score,grade:d.grade,crit:d.sevCount.Critical});localStorage.setItem('erp_hist',JSON.stringify(h))}}catch(e){}}
+  d.fixes=buildFixes();
+  ovr();chr();iss();aip();hst();fxp();};
+
+/* Overview: score + severity */
+const _ovr=ovr;ovr=function(){_ovr();if(!D)return;const d=D,mx=Math.max(1,...SEVO.map(s=>d.sevCount[s]));
+  $('ov').insertAdjacentHTML('afterbegin',`<div class="two"><div class="card"><h3>Migration health score</h3><div class="dw"><div class="pct" style="color:var(--brand)">${d.score}<small style="font-size:18px;color:var(--mute)">/100</small></div><div><span class="badge ${d.score>=80?'PASS':d.score>=60?'WARN':'FAIL'}" style="font-size:20px">Grade ${d.grade}</span><p style="color:var(--mute);font-size:13px;margin:8px 0 0">Weighted per issue: Critical 10, High 5, Medium 2, Low 1.</p></div></div></div>
+  <div class="card"><h3>Issues by severity (click to filter)</h3>${SEVO.map(s=>`<div class="row sr" data-s="${s}" tabindex="0"><span>${sevB(s)}</span><div class="t"><i style="width:${d.sevCount[s]/mx*100}%;background:${SEVC[s]}"></i></div><em>${d.sevCount[s]}</em></div>`).join('')}</div></div>`);
+  document.querySelectorAll('.sr').forEach(r=>{const f=()=>{clearF();$('fs').value=r.dataset.s;iss();location.hash='#issues'};r.onclick=f;r.onkeydown=e=>{if(e.key==='Enter')f()}});};
+
+
+/* Beyond the rules: values and columns no rule defines */
+const _ovr2=ovr;ovr=function(){_ovr2();if(!D)return;
+  const T=['Unexpected value','Unknown column','Missing column'],L={'Unexpected value':'Unexpected values','Unknown column':'Unknown columns','Missing column':'Missing columns'},
+    N={'Unexpected value':'Values that fit no known pattern','Unknown column':'Columns outside the approved schema','Missing column':'Required columns not in the file'};
+  const rows=D.errors.filter(e=>e.error_type==='Unexpected value').slice(0,8);
+  $('ov').insertAdjacentHTML('beforeend',`<div class="card"><h3>Beyond the rules: items no rule defines</h3>
+  <div class="grid">${T.map(t=>`<div class="tile bty" data-t="${t}" tabindex="0" style="--c:${(D.byType[t]||0)?'var(--warn)':'var(--ok)'};cursor:pointer"><b>${D.byType[t]||0}</b><span>${L[t]}<br>${N[t]}</span></div>`).join('')}</div>
+  ${rows.length?`<div class="scroll" style="max-height:260px"><table><thead><tr><th>Customer</th><th>Field</th><th>Detail</th></tr></thead><tbody>${rows.map(e=>`<tr><td>${esc(e.customer_id)}</td><td>${esc(e.field)}</td><td>${esc(e.detail)}</td></tr>`).join('')}</tbody></table></div>`:'<p style="color:var(--mute);margin:0">Nothing outside the rules was flagged in this run.</p>'}</div>`);
+  document.querySelectorAll('.bty').forEach(b=>{const f=()=>{clearF();$('ft').value=b.dataset.t;iss();location.hash='#issues'};b.onclick=f;b.onkeydown=e=>{if(e.key==='Enter')f()}})};
+
+/* Issues table with severity + drill-down */
+function clearF(){['q','ft','ff','fs'].forEach(i=>$(i).value='');page=0}
+iss=function(){
+  if(!D){$('tb').innerHTML='<tr><td colspan="5" class="empty">Run a validation to see issues.</td></tr>';$('pi').textContent='';return}
+  const fill=(el,arr,all)=>{const cur=el.value;el.innerHTML=`<option value="">${all}</option>`+arr.map(x=>`<option>${esc(x)}</option>`).join('');el.value=cur};
+  fill($('ft'),Object.keys(D.byType),'All error types');fill($('ff'),Object.keys(D.byField),'All fields');
+  const q=$('q').value.toLowerCase(),t=$('ft').value,f=$('ff').value,sv=$('fs').value;
+  view=D.errors.filter(e=>(!t||e.error_type===t)&&(!f||e.field===f)&&(!sv||e.severity===sv)&&(!q||(e.customer_id+' '+e.detail).toLowerCase().includes(q)));
+  const pages=Math.max(1,Math.ceil(view.length/25));if(page>=pages)page=pages-1;
+  $('tb').innerHTML=view.slice(page*25,page*25+25).map(e=>`<tr class="clk" data-c="${esc(e.customer_id)}"><td>${esc(e.customer_id)}</td><td>${sevB(e.severity)}</td><td>${esc(e.error_type)}</td><td>${esc(e.field)}</td><td>${esc(e.detail)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No issues match these filters.</td></tr>';
+  document.querySelectorAll('tr.clk').forEach(r=>r.onclick=()=>drill(r.dataset.c));
+  $('pi').textContent=`Page ${page+1} of ${pages} (${view.length} issues). Click a row for details.`;
+  $('pv').disabled=page===0;$('nx').disabled=page>=pages-1;};
+$('fs').oninput=()=>{page=0;iss()};$('cf').onclick=()=>{clearF();iss()};
+$('dl').onclick=()=>{if(!D)return;dlCSV('error_report.csv',[['customer_id','severity','error_type','field','detail']].concat(view.map(e=>[e.customer_id,e.severity,e.error_type,e.field,e.detail])))};
+function dlCSV(name,rows){const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=name;a.click()}
+function drill(id){const es=D.errors.filter(e=>e.customer_id===id);
+  const s=SRC&&SRC.find(r=>r.customer_id===id),t=TGT&&TGT.find(r=>r.customer_id===id);let cmp='';
+  if(s||t){const ks=Object.keys(s||t);cmp=`<table><thead><tr><th>Field</th><th>Source</th><th>Target</th></tr></thead><tbody>${ks.map(k=>{const a=s?s[k]:'(absent)',b=t?t[k]:'(absent)';return `<tr style="${a!==b?'background:var(--warn-bg)':''}"><td>${esc(k)}</td><td>${esc(a)}</td><td>${esc(b)}</td></tr>`}).join('')}</tbody></table>`}
+  else cmp='<p class="lead">Source and target values appear here after a real run with uploaded files.</p>';
+  $('dlgb').innerHTML=`<h3>Customer ${esc(id)}</h3>${cmp}<h4>Issues</h4>${es.map(e=>`<div class="chk"><span>${esc(e.error_type)} on ${esc(e.field)}</span>${sevB(e.severity)}</div>`).join('')}`;$('dlg').showModal()}
+
+/* Advanced AI insights: root-cause groups */
+const _aip=aip;aip=function(){_aip();if(!D)return;const g={};
+  D.errors.forEach(e=>{const k=e.error_type+'|'+e.field,x=g[k]=g[k]||{t:e.error_type,f:e.field,n:0,s:e.severity,ex:[]};x.n++;if(x.ex.length<3)x.ex.push(e.customer_id)});
+  const L=Object.values(g).sort((a,b)=>SEVO.indexOf(a.s)-SEVO.indexOf(b.s)||b.n-a.n).slice(0,9);
+  $('aib').insertAdjacentHTML('afterbegin',`<div class="card"><h3>Root-cause groups (computed from the results)</h3><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${L.map(x=>`<div class="rc" style="--c:${SEVC[x.s]}">${sevB(x.s)}<b>${x.n} × ${esc(x.t)}${x.f!=='-'?' on '+esc(x.f):''}</b>${esc(CAUSE[x.t]||'')}<br><small>e.g. ${x.ex.map(esc).join(', ')}</small></div>`).join('')}</div></div>`)};
+
+/* Heatmap by field */
+const _chr=chr;chr=function(){_chr();if(!D)return;const f={};
+  D.errors.forEach(e=>{if(e.field==='-')return;(f[e.field]=f[e.field]||new Set()).add(e.customer_id)});
+  const rows=Object.entries(f).map(([k,s])=>[k,s.size/Math.max(D.src,1)*100]).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...rows.map(r=>r[1]));
+  $('ch').insertAdjacentHTML('beforeend',`<div class="card"><h3>Data quality heatmap: % of records affected per field</h3><div class="grid">${rows.map(([k,p])=>`<div class="tile" style="--c:var(--bad);background:color-mix(in srgb,var(--bad) ${Math.round(p/mx*50)}%,var(--panel))"><b>${p.toFixed(1)}%</b><span>${esc(k)}</span></div>`).join('')||'<div class="empty">No field-level issues.</div>'}</div></div>`)};
+
+/* Smart corrections */
+function buildFixes(){const out=[];if(!SRC||!TGT)return out;
+  const S={},T={},seen=new Set();SRC.forEach(r=>S[r.customer_id]=r);TGT.forEach(r=>{if(!T[r.customer_id])T[r.customer_id]=r});
+  const add=f=>{const k=f.id+'|'+f.field+'|'+f.action;if(!seen.has(k)){seen.add(k);out.push(f)}};
+  D.errors.forEach(e=>{const id=e.customer_id,ty=e.error_type,sv=e.severity;
+    if(ty==='Duplicate customer ID')add({id,field:'-',from:'2 rows',to:'1 row',action:'Remove duplicate row',on:true,sv});
+    else if(ty==='Missing in target'&&S[id])add({id,field:'-',from:'(absent)',to:'row from source',action:'Add row from source',on:true,sv});
+    else if(ty==='Extra in target')add({id,field:'-',from:'present',to:'removed',action:'Remove extra row',on:false,sv});
+    else if(S[id]&&T[id]&&e.field in S[id]&&S[id][e.field]!==T[id][e.field])add({id,field:e.field,from:T[id][e.field]||'(blank)',to:S[id][e.field],action:'Restore from source',on:true,sv})});
+  return out}
+function applyFixes(){const on=D.fixes.filter(f=>f.on),F={},rm=new Set(),dup=new Set(),add=[];
+  on.forEach(f=>{if(f.action==='Restore from source'||f.action==='AI suggested value'){(F[f.id]=F[f.id]||{})[f.field]=f.to}
+    else if(f.action==='Remove extra row')rm.add(f.id);else if(f.action==='Remove duplicate row')dup.add(f.id);else add.push(f.id)});
+  const seen=new Set(),out=[];
+  TGT.forEach(r=>{const id=r.customer_id;if(rm.has(id))return;if(seen.has(id)&&dup.has(id))return;seen.add(id);out.push(Object.assign({},r,F[id]||{}))});
+  add.forEach(id=>{const s=SRC.find(r=>r.customer_id===id);if(s)out.push(Object.assign({},s))});return out}
+function fxp(){const b=$('fxb');
+  if(!D){b.innerHTML=NOD;return}
+  if(!D.fixes.length){b.innerHTML='<div class="card empty">No fixes to propose. Corrections are built from the uploaded source and target files, so run a real validation (not the demo) with issues in it.</div>';return}
+  const c={};D.fixes.forEach(f=>c[f.action]=(c[f.action]||0)+1);
+  b.innerHTML=`<div class="card"><div class="tools"><span><b>${D.fixes.length}</b> proposed fixes: ${Object.entries(c).map(([k,v])=>v+' × '+k.toLowerCase()).join(', ')}</span></div>
+  <div class="tools"><button id="fa">Select all</button><button id="fn">Select none</button><button class="pri" id="fd">Download corrected CSV</button></div>
+  <p style="color:var(--mute);font-size:13px;margin:0 0 10px">"Restore from source" copies the source value back. Review each fix, because some differences may be intended changes. Removing extra rows is off by default.</p>
+  <div class="scroll"><table><thead><tr><th>Apply</th><th>Customer</th><th>Field</th><th>Current</th><th>Proposed</th><th>Action</th><th>Severity</th></tr></thead><tbody>${D.fixes.map((f,i)=>`<tr><td><input type="checkbox" data-i="${i}" ${f.on?'checked':''} aria-label="Apply fix ${i+1}"></td><td>${esc(f.id)}</td><td>${esc(f.field)}</td><td>${esc(f.from)}</td><td>${esc(f.to)}</td><td>${esc(f.action)}${f.note?'<br><small style="color:var(--mute)">'+esc(f.note)+'</small>':''}</td><td>${sevB(f.sv)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  b.querySelectorAll('input[data-i]').forEach(x=>x.onchange=()=>{D.fixes[x.dataset.i].on=x.checked});
+  $('fa').onclick=()=>{D.fixes.forEach(f=>f.on=true);fxp()};$('fn').onclick=()=>{D.fixes.forEach(f=>f.on=false);fxp()};$('fd').onclick=dlFixed}
+function dlFixed(){if(!D||!D.fixes.length)return alert('No corrections available. Run a real validation first.');
+  const rows=applyFixes(),h=Object.keys(SRC[0]);dlCSV('target_corrected.csv',[h].concat(rows.map(r=>h.map(k=>r[k]))))}
+
+/* AI suggested values (optional, via a separate n8n workflow) */
+const AI_URL='http://localhost:5678/webhook-test/erp-ai-fixes'; // paste the "ERP AI Suggestions" webhook URL here
+const _render=render;render=function(){_render();$('aisb').innerHTML='';$('aist').textContent=''};
+async function aiSuggest(){
+  const st=$('aist');
+  if(!D){st.textContent='Run a validation first.';return}
+  if(!AI_URL){st.textContent='AI suggestions are not set up yet. Build the ERP AI Suggestions workflow in n8n, then paste its URL into AI_URL in index.html.';return}
+  if(!SRC||!TGT){st.textContent='Run a real validation with uploaded files first (not the demo).';return}
+  const S={},T={},seen=new Set(),issues=[];
+  SRC.forEach(r=>S[r.customer_id]=r);TGT.forEach(r=>{if(!T[r.customer_id])T[r.customer_id]=r});
+  const types=['Value mismatch','Unexpected value','Invalid email','Invalid phone','Missing mandatory field'];
+  for(const e of D.errors){if(!types.includes(e.error_type)||e.field==='-')continue;
+    const k=e.customer_id+'|'+e.field;if(seen.has(k))continue;seen.add(k);
+    issues.push({customer_id:e.customer_id,field:e.field,error_type:e.error_type,source_value:(S[e.customer_id]||{})[e.field]??'',target_value:(T[e.customer_id]||{})[e.field]??''});
+    if(issues.length>=40)break}
+  if(!issues.length){st.textContent='No field-level issues to review.';return}
+  st.textContent='Asking the AI about '+issues.length+' issues. This can take a few seconds.';$('aisug').disabled=true;
+  try{
+    const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({issues})});
+    const txt=await r.text();
+    if(!r.ok||!txt.trim())throw new Error(r.ok?'The AI workflow returned an empty reply. Check its Executions in n8n.':'The AI workflow returned status '+r.status+'.');
+    let j=JSON.parse(txt);if(Array.isArray(j))j=j[0];
+    const key=new Set(issues.map(i=>i.customer_id+'|'+i.field)),hdr=Object.keys(SRC[0]||{});
+    const list=(j.suggestions||[]).filter(x=>x&&key.has(x.customer_id+'|'+x.field));
+    D.fixes=D.fixes.filter(f=>!f.ai);D.fixes.forEach(f=>delete f.note);
+    list.forEach(x=>{const cur=((T[x.customer_id]||{})[x.field]??'').trim(),val=String(x.suggested_value||'').trim();
+      const ex=D.fixes.find(f=>f.id===x.customer_id&&f.field===x.field&&f.action==='Restore from source');
+      if(ex&&x.verdict==='acceptable_difference'){ex.note='AI: acceptable difference, consider unticking';return}
+      if(ex&&ex.to===val){ex.note='AI agrees ('+x.confidence+' confidence)';return}
+      if(!val||val===cur||x.verdict==='acceptable_difference'||x.field==='customer_id'||!hdr.includes(x.field))return;
+      const er=D.errors.find(e=>e.customer_id===x.customer_id&&e.field===x.field);
+      D.fixes.push({id:x.customer_id,field:x.field,from:cur||'(blank)',to:val,action:'AI suggested value',on:x.confidence==='high',sv:er?er.severity:'Medium',ai:true})});
+    $('aisb').innerHTML=list.length?`<div class="scroll"><table><thead><tr><th>Customer</th><th>Field</th><th>AI verdict</th><th>Suggested value</th><th>Confidence</th><th>Reason</th></tr></thead><tbody>${list.map(x=>`<tr><td>${esc(x.customer_id)}</td><td>${esc(x.field)}</td><td>${esc(String(x.verdict).replace(/_/g,' '))}</td><td>${esc(x.suggested_value||'(none)')}</td><td>${esc(x.confidence)}</td><td>${esc(x.reason)}</td></tr>`).join('')}</tbody></table></div>`:'';
+    st.textContent=list.length?`The AI reviewed ${list.length} issues. Suggestions it is confident about are ticked in the table above. Review each one before downloading.`:'The AI returned no usable suggestions. Try again in a minute.';
+    fxp();
+  }catch(e){st.textContent=e.message}
+  $('aisug').disabled=false}
+$('aisug').onclick=aiSuggest;
+
+/* Run history with score */
+hst=function(){const h=JSON.parse(localStorage.getItem('erp_hist')||'[]');
+  if(!h.length){$('hs').innerHTML='<div class="card empty">No runs saved yet.</div>';return}
+  const w=560,ht=120,n=h.length,m=Math.max(1,...h.map(x=>x.total));
+  const pts=h.map((x,i)=>[n>1?20+i*(w-40)/(n-1):w/2,ht-14-(x.total/m)*(ht-34)]);
+  $('hs').innerHTML=`<div class="card"><h3>Issues per run</h3><svg viewBox="0 0 ${w} ${ht}" width="100%" role="img" aria-label="Trend of issues per run"><polyline fill="none" stroke="var(--brand)" stroke-width="2.5" points="${pts.map(p=>p.join(',')).join(' ')}"/>${pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--brand)"><title>${h[i].total} issues</title></circle>`).join('')}</svg></div>
+  <div class="card"><div class="scroll"><table><thead><tr><th>When</th><th>Source</th><th>Target</th><th>Issues</th><th>Critical</th><th>Score</th><th>Verdict</th></tr></thead><tbody>${h.slice().reverse().map(x=>`<tr><td>${new Date(x.t).toLocaleString()}</td><td>${x.src}</td><td>${x.tgt}</td><td>${x.total}</td><td>${x.crit??'-'}</td><td>${x.score!=null?x.score+' ('+x.grade+')':'-'}</td><td><span class="badge ${x.verdict}">${VL[x.verdict]}</span></td></tr>`).join('')}</tbody></table></div><p class="tools"><button id="hx">Export history CSV</button><button id="clr">Clear history</button></p></div>`;
+  $('clr').onclick=()=>{localStorage.removeItem('erp_hist');hst()};
+  $('hx').onclick=()=>dlCSV('run_history.csv',[['when','source','target','issues','critical','score','grade','verdict']].concat(h.map(x=>[x.t,x.src,x.tgt,x.total,x.crit??'',x.score??'',x.grade??'',x.verdict])))};
+
+/* Reports */
+function pdfReport(){if(!D)return alert('Run a validation first.');
+  const d=D,top=d.errors.slice(0,25);
+  $('rpt').innerHTML=`<h1>ERP Migration Validation Report</h1><p>${new Date().toLocaleString()}</p>
+  <p><b>Verdict:</b> ${VL[d.verdict]} &nbsp; <b>Health score:</b> ${d.score}/100 (grade ${d.grade}) &nbsp; <b>Clean records:</b> ${d.cleanPct}%</p>
+  <p>Source records: ${d.src} &nbsp; Target records: ${d.tgt} &nbsp; Total issues: ${d.total} &nbsp; Customers affected: ${d.aff}</p>
+  <h3>By severity</h3><table border="1" cellspacing="0" cellpadding="4">${SEVO.map(s=>`<tr><td>${s}</td><td>${d.sevCount[s]}</td></tr>`).join('')}</table>
+  <h3>By error type</h3><table border="1" cellspacing="0" cellpadding="4">${Object.entries(d.byType).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join('')}</table>
+  <h3>Top ${top.length} issues (most severe first)</h3><table border="1" cellspacing="0" cellpadding="4"><tr><th>Customer</th><th>Severity</th><th>Type</th><th>Field</th><th>Detail</th></tr>${top.map(e=>`<tr><td>${esc(e.customer_id)}</td><td>${e.severity}</td><td>${esc(e.error_type)}</td><td>${esc(e.field)}</td><td>${esc(e.detail)}</td></tr>`).join('')}</table>
+  <p style="margin-top:30px">Approved by: ____________________ &nbsp; Date: ____________</p>`;
+  document.body.classList.add('printing');addEventListener('afterprint',()=>document.body.classList.remove('printing'),{once:true});print()}
+function loadX(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=()=>no(new Error('Could not load the Excel library. Check your internet connection.'));document.head.appendChild(s)})}
+async function xlsxReport(){if(!D)return alert('Run a validation first.');
+  try{await loadX()}catch(e){return alert(e.message)}
+  const d=D,wb=XLSX.utils.book_new(),X=XLSX.utils,h=JSON.parse(localStorage.getItem('erp_hist')||'[]');
+  X.book_append_sheet(wb,X.aoa_to_sheet([['ERP Migration Validation Report'],['Generated',new Date().toLocaleString()],['Verdict',VL[d.verdict]],['Health score',d.score+' ('+d.grade+')'],['Clean records %',d.cleanPct],['Source records',d.src],['Target records',d.tgt],['Total issues',d.total],[],['Severity','Count']].concat(SEVO.map(s=>[s,d.sevCount[s]])).concat([[],['Error type','Count']]).concat(Object.entries(d.byType))),'Summary');
+  X.book_append_sheet(wb,X.json_to_sheet(d.errors.map(e=>({customer_id:e.customer_id,severity:e.severity,error_type:e.error_type,field:e.field,detail:e.detail}))),'Issues');
+  if(d.fixes.length)X.book_append_sheet(wb,X.json_to_sheet(d.fixes.map(f=>({customer_id:f.id,field:f.field,current:f.from,proposed:f.to,action:f.action,severity:f.sv,apply:f.on?'yes':'no'}))),'Corrections');
+  if(h.length)X.book_append_sheet(wb,X.json_to_sheet(h),'History');
+  XLSX.writeFile(wb,'erp_migration_report.xlsx')}
+$('bpdf').onclick=pdfReport;$('bxl').onclick=xlsxReport;$('bfx').onclick=dlFixed;
+
+document.querySelectorAll('.sw button').forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
+let th='ocean';try{th=localStorage.getItem('erp_theme')||'ocean'}catch(e){}setTheme(th);
+go();ovr();iss();chr();aip();hst();fxp();
+</script>
+</body>
+</html>
